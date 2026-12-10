@@ -362,6 +362,20 @@ export function attachLive(ioServer, userFromSocket) {
       emitScreen(room);
     });
 
+    // A player leaves on their own. Their seat and score are removed; they can join again as someone new.
+    socket.on('player:leave', (_ = {}, ack) => {
+      if (!seat) return ack?.({ ok: true });
+      const { room, player } = seat;
+      seat = null;
+      if (room.phase !== 'end') {
+        room.players.delete(player.token);
+        if (room.phase === 'question' && allAnswered(room)) endQuestion(room);
+        room.screenDirty = true;
+      }
+      socket.leave(`room:${room.code}`);
+      ack?.({ ok: true });
+    });
+
     socket.on('player:team', ({ team } = {}) => {
       if (!seat) return;
       const { room, player } = seat;

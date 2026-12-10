@@ -1,9 +1,17 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenAI } from '@google/genai';
 import { AI } from './config.js';
 import { cleanQuestion } from './games.js';
 
-let client;
-const getClient = () => (client ??= new Anthropic());
+// Provider: AI_PROVIDER=anthropic|gemini, otherwise whichever key is set (Anthropic first).
+export function aiProvider() {
+  if (AI.provider === 'anthropic' || AI.provider === 'gemini') return AI.provider;
+  if (process.env.ANTHROPIC_API_KEY) return 'anthropic';
+  if (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY) return 'gemini';
+  return null;
+}
+
+let anthropic, gemini;
 
 const QUESTION_SCHEMA = {
   type: 'object',
@@ -43,7 +51,29 @@ function buildPrompt({ topic, text, count, level }) {
 }
 
 async function callModel(prompt) {
-  const response = await getClient().beta.messages.create({
+  const provider = aiProvider();
+  if (!provider) throw new Error('AI drafts are not set up on this server yet.');
+  return provider === 'gemini' ? callGemini(prompt) : callClaude(prompt);
+}
+
+async function callGemini(prompt) {
+  gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
+    ...(process.env.GEMINI_BASE_URL ? { httpOptions: { baseUrl: process.env.GEMINI_BASE_URL } } : {}) });
+  // Same schema minus additionalProperties, which Gemini's schema subset doesn't need.
+  const strip = (o) => (Array.isArray(o) ? o.map(strip) : o && typeof o === 'object'
+    ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'additionalProperties').map(([k, v]) => [k, strip(v)])) : o);
+  const response = await gemini.models.generateContent({
+    model: AI.geminiModel,
+    contents: prompt,
+    config: { systemInstruction: SYSTEM, responseMimeType: 'application/json', responseJsonSchema: strip(DRAFT_SCHEMA) },
+  });
+  const text = response.text;
+  try { return JSON.parse(text); } catch { throw new Error('The AI returned no questions. Try different wording.'); }
+}
+
+async function callClaude(prompt) {
+  anthropic ??= new Anthropic();
+  const response = await anthropic.beta.messages.create({
     model: AI.model,
     max_tokens: 16000,
     betas: ['server-side-fallback-2026-07-01'],

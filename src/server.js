@@ -11,7 +11,7 @@ import { id, today } from './util.js';
 import { BRAND, PORT, BASE_URL, LIMITS, GOOGLE_CLIENT_ID } from './config.js';
 import { cleanNickname } from './filter.js';
 import { cleanGame, problems, TEMPLATES } from './games.js';
-import { draftQuestions, regenerateOne } from './ai.js';
+import { draftQuestions, regenerateOne, aiProvider } from './ai.js';
 import { resultsCsv } from './export.js';
 import * as auth from './auth.js';
 import { attachLive, createRoom, getRoom, roomsOf } from './live.js';
@@ -42,7 +42,7 @@ app.get('/api/me', (req, res) => {
   const u = req.user;
   const lim = auth.limitsFor(u);
   res.json({ brand: BRAND, user: auth.publicUser(u), limits: { players: lim.players, aiPerDay: lim.aiPerDay, gameTtlHours: lim.gameTtlMs ? lim.gameTtlMs / 3600000 : null },
-    aiLeft: u ? Math.max(0, lim.aiPerDay - aiUsed(u.id)) : lim.aiPerDay, googleClientId: GOOGLE_CLIENT_ID || null });
+    aiLeft: u ? Math.max(0, lim.aiPerDay - aiUsed(u.id)) : lim.aiPerDay, googleClientId: GOOGLE_CLIENT_ID || null, aiEnabled: !!aiProvider() });
 });
 
 app.post('/api/guest', wrap((req, res) => {
@@ -184,7 +184,8 @@ app.get('/api/runs/:id/csv', auth.requireUser, wrap((req, res) => {
 app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
 // ---------- pages ----------
-app.use(express.static(PUB, { extensions: ['html'], maxAge: '1h' }));
+// No long caching: after a deploy, browsers must pick up new HTML/JS/CSS together (ETag revalidation keeps it cheap).
+app.use(express.static(PUB, { extensions: ['html'], maxAge: 0 }));
 app.get('/screen/:code', (_req, res) => res.sendFile(path.join(PUB, 'screen.html')));
 
 // ---------- guest expiry: games deleted 72 hours after creation ----------
