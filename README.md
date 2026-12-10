@@ -31,6 +31,8 @@ npm test   # end-to-end tests: guest host, live game with phones, reconnect, kic
 | Scoring: speed (500 to 1000 points by answer time) or accuracy (1000 per correct answer), chosen per session | `pointsFor` in `src/live.js` |
 | Team mode: 2 to 4 teams, auto-balanced or players pick; team score is the average per member | `src/live.js` |
 | Top-5 leaderboard on the big screen, own rank on each phone | `src/live.js` |
+| Auto flow: when the answer timer ends (or everyone has answered) the leaderboard shows, then the next question starts on its own. Host sets answer time (or each question's own) and how long the leaderboard shows (or manual), can change both mid-game, pause, or add 10 s | `src/live.js`, `public/js/screen.js` |
+| Animated leaderboard: points gained this round, totals counting up, rows sliding to new ranks with ▲/▼, players who leave the top 5 fall off with their emoji; countdown ring | `renderBoard` in `public/js/screen.js` |
 | Results screen + CSV export (per player score and answers, per question accuracy, teams) | `src/export.js` |
 | 4 starter templates (meeting, wedding, classroom, youth) | `TEMPLATES` in `src/games.js` |
 | Light phone page: one HTML file with inline CSS/JS plus the Socket.IO client (WebSocket with long-polling fallback); taps show feedback before the server answers | `public/play.html` |

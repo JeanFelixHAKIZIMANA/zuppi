@@ -195,7 +195,7 @@ $('#startDlg form').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
     if (dirty) { const p = await saveGame(); if (p.length) throw new Error(p.join(' ')); }
-    const { code } = await api('/api/rooms', { body: { gameId: current.id, ...startOpts } });
+    const { code } = await api('/api/rooms', { body: { gameId: current.id, ...startOpts, answerTime: Number($('#answerTime').value), boardTime: Number($('#boardTime').value) } });
     location.href = `/screen/${code}`;
   } catch (err) { $('#startErr').textContent = err.message; }
 });
