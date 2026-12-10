@@ -1,0 +1,79 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { AI } from './config.js';
+import { cleanQuestion } from './games.js';
+
+let client;
+const getClient = () => (client ??= new Anthropic());
+
+const QUESTION_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['type', 'text', 'options', 'correct', 'answers'],
+  properties: {
+    type: { type: 'string', enum: ['mc', 'tf', 'type', 'poll'] },
+    text: { type: 'string' },
+    options: { type: 'array', items: { type: 'string' } },
+    correct: { type: 'array', items: { type: 'integer' } },
+    answers: { type: 'array', items: { type: 'string' } },
+  },
+};
+const DRAFT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['title', 'questions'],
+  properties: { title: { type: 'string' }, questions: { type: 'array', items: QUESTION_SCHEMA } },
+};
+
+const SYSTEM = `You write questions for a live quiz game that a host runs on a big screen while players answer on phones.
+Rules:
+- Question text under 120 characters; options under 60 characters. Plain language a global audience understands.
+- Types: "mc" = multiple choice with exactly 4 options and one correct index in "correct"; "tf" = true/false, options ["True","False"], correct [0] for true or [1] for false; "type" = short typed answer, put 1 to 3 accepted spellings in "answers" (single words or short names only); "poll" = opinion question with 2 to 4 options, no correct answer.
+- Use empty arrays for fields a type does not use.
+- Mostly "mc", with a few "tf" and at most 2 "type". Only use "poll" if asked for opinions.
+- Facts must be correct and unambiguous. Vary which option index is correct.
+- If source text is given, every question must come from that text only.
+- Write in the same language as the topic or source text.`;
+
+function buildPrompt({ topic, text, count, level }) {
+  const parts = [];
+  if (text) parts.push(`Write ${count} questions based only on this source text:\n<source>\n${text}\n</source>`);
+  else parts.push(`Write ${count} questions about this topic: ${topic}`);
+  if (level) parts.push(`Audience / difficulty: ${level}`);
+  return parts.join('\n\n');
+}
+
+async function callModel(prompt) {
+  const response = await getClient().beta.messages.create({
+    model: AI.model,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: AI.effort, format: { type: 'json_schema', schema: DRAFT_SCHEMA } },
+    system: SYSTEM,
+    messages: [{ role: 'user', content: prompt }],
+  });
+  if (response.stop_reason === 'refusal') throw new Error('The AI declined this topic. Try different wording.');
+  if (response.stop_reason === 'max_tokens') throw new Error('The AI response was cut off. Try shorter text.');
+  const textBlock = response.content.find((b) => b.type === 'text');
+  if (!textBlock) throw new Error('The AI returned no questions.');
+  return JSON.parse(textBlock.text);
+}
+
+/** Topic or pasted text -> editable questions. Always lands in the editor for review. */
+export async function draftQuestions({ topic = '', text = '', count = 10, level = '' }) {
+  topic = String(topic).slice(0, 200);
+  text = String(text).slice(0, 12000);
+  if (!topic.trim() && !text.trim()) throw new Error('Give a topic or paste some text.');
+  const out = await callModel(buildPrompt({ topic, text, count: Math.min(10, Math.max(1, count)), level: String(level).slice(0, 80) }));
+  return { title: String(out.title || topic || 'AI draft').slice(0, 100), questions: (out.questions || []).map(cleanQuestion) };
+}
+
+/** Regenerate one question, avoiding the ones already in the game. */
+export async function regenerateOne({ topic = '', text = '', existing = [] }) {
+  const avoid = existing.map((q) => `- ${q.text}`).join('\n').slice(0, 4000);
+  const prompt = `${buildPrompt({ topic, text: String(text).slice(0, 12000), count: 1 })}\n\nDo not repeat any of these:\n${avoid}`;
+  const out = await callModel(prompt);
+  const q = (out.questions || [])[0];
+  if (!q) throw new Error('The AI returned no question.');
+  return cleanQuestion(q);
+}

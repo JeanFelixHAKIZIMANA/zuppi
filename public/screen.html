@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live game</title><link rel="stylesheet" href="/css/app.css">
+<style>
+body{background:#14161f;color:#fff;min-height:100vh;overflow:hidden}
+.bar{display:flex;align-items:center;gap:1rem;padding:.8rem 1.5rem;background:rgba(255,255,255,.04)}
+.bar .logo{color:#b9a9ff}.bar .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15);color:#fff}
+.bar .btn.primary{background:var(--brand);border-color:var(--brand)}
+.stage{padding:2rem 3rem;height:calc(100vh - 64px);overflow:auto;display:flex;flex-direction:column;gap:1.5rem}
+.stage>*{flex-shrink:0}.lobby{display:grid;grid-template-columns:auto 1fr;gap:3rem;align-items:center}
+.qr{background:#fff;border-radius:16px;padding:12px;width:min(32vh,320px)}.qr img{display:block;width:100%}
+.join-url{font-size:1.6rem;color:#c9cbe0}.big-code{font-size:clamp(3rem,9vw,7rem);font-weight:900;letter-spacing:.12em;line-height:1}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;align-content:flex-start;overflow:auto;flex:1}
+.chip{background:rgba(255,255,255,.1);border:0;color:#fff;padding:.4em .9em;border-radius:99px;font-weight:600;cursor:pointer;font-size:1.1rem}
+.chip:hover{background:var(--bad)}.chip.off{opacity:.45}
+.qtext{font-size:clamp(1.6rem,3.6vw,3rem);font-weight:800;line-height:1.15;text-align:center}
+.qimg{max-height:30vh;max-width:60%;align-self:center;border-radius:12px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:auto}
+.o{border-radius:14px;padding:1.2rem 1.4rem;font-size:clamp(1.1rem,2.2vw,1.8rem);font-weight:700;display:flex;gap:.8rem;align-items:center;position:relative;overflow:hidden;min-height:4.5rem}
+.o .bar2{position:absolute;inset:0 auto 0 0;background:rgba(255,255,255,.22);transition:width .5s}
+.o span{position:relative}.o.dim{opacity:.3}.o .n{margin-left:auto}
+.timer{font-size:3rem;font-weight:900;min-width:2.5em;text-align:center;background:rgba(255,255,255,.08);border-radius:50%;width:2.2em;height:2.2em;display:grid;place-items:center}
+.lb{display:grid;gap:.7rem;max-width:900px;width:100%;margin:0 auto}
+.lb .r{display:flex;gap:1rem;align-items:center;background:rgba(255,255,255,.07);border-radius:14px;padding:1rem 1.5rem;font-size:clamp(1.2rem,2.4vw,2rem);font-weight:700}
+.lb .r .s{margin-left:auto;font-variant-numeric:tabular-nums}
+h2.center{text-align:center;font-size:2.4rem;margin:0}
+.pill{background:rgba(255,255,255,.1);padding:.3em .8em;border-radius:99px;font-weight:700}
+.typed{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center}.typed span{font-size:1.5rem;background:rgba(255,255,255,.1);padding:.3em .8em;border-radius:10px}
+.seg button{background:transparent;color:#fff}.seg{border-color:rgba(255,255,255,.2)}
+table td,table th{border-color:rgba(255,255,255,.12);font-size:1rem;color:#e6e7f0}
+.net{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:var(--bad);padding:.4em 1em;border-radius:99px;font-weight:700}
+</style></head>
+<body>
+<div class="bar"><span class="logo" data-brand>Zuppi</span><span id="title" class="grow" style="font-weight:700"></span>
+  <span id="count" class="pill"></span><span id="controls" class="row"></span></div>
+<main class="stage" id="stage"><p>Connecting…</p></main>
+<div class="net hidden" id="net">Reconnecting…</div>
+<script src="/socket.io/socket.io.min.js"></script><script src="/js/common.js"></script><script src="/js/screen.js"></script>
+</body></html>
