@@ -53,6 +53,11 @@
   <div><label>Scoring</label><div class="seg" data-name="scoring"><button type="button" data-v="speed" class="on">Speed + accuracy</button><button type="button" data-v="accuracy">Accuracy only</button></div>
     <p class="small muted" style="margin:.3em 0 0">Speed gives faster correct answers more points. Accuracy gives every correct answer the same points.</p></div>
   <div><label>Teams</label><div class="seg" data-name="teams"><button type="button" data-v="0" class="on">No teams</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button></div></div>
+  <div class="row"><div class="grow"><label for="answerTime">Answer time</label><select id="answerTime">
+      <option value="0" selected>Each question's own timer</option><option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option><option value="90">90 s</option><option value="120">120 s</option></select></div>
+    <div class="grow"><label for="boardTime">Leaderboard shows for</label><select id="boardTime">
+      <option value="0">Until I press Next</option><option value="3">3 s</option><option value="5">5 s</option><option value="8" selected>8 s</option><option value="12">12 s</option><option value="20">20 s</option><option value="30">30 s</option></select></div></div>
+  <p class="small muted" style="margin:0">When answer time runs out the leaderboard shows, then the next question starts on its own. You can change both during the game.</p>
   <div id="teamPickRow" class="hidden"><label>Team assignment</label><div class="seg" data-name="teamPick"><button type="button" data-v="auto" class="on">Automatic</button><button type="button" data-v="choose">Players choose</button></div></div>
   <p class="small muted" id="capNote"></p>
   <div class="err" id="startErr"></div>

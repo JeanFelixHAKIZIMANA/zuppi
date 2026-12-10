@@ -53,7 +53,7 @@ test('full live game', async () => {
   ] })).body;
   assert.ok(game.expiresAt > Date.now() + 71 * 3600e3);
 
-  const room = await host.call('/api/rooms', { gameId: game.id, scoring: 'speed', teams: 2 });
+  const room = await host.call('/api/rooms', { gameId: game.id, scoring: 'speed', teams: 2, boardTime: 0 });
   const code = room.body.code;
   assert.match(code, /^[A-Z0-9]{6}$/);
   const qr = await fetch(`${base}/qr/${code}.svg`);
@@ -84,15 +84,15 @@ test('full live game', async () => {
   await wait(50);
   await emit(p2, 'player:answer', { qi: 0, answer: 0 });
   await wait(100);
-  assert.equal(v1.v.phase, 'reveal'); // all answered -> auto reveal
+  assert.equal(v1.v.phase, 'leaderboard'); // all answered -> straight to the leaderboard
   assert.equal(v1.v.result.correct, true);
   assert.ok(v1.v.result.points > 900);
   assert.equal(v2.v.result.correct, false);
-
-  screen.emit('host:next'); await wait(80);
-  assert.equal(v1.v.phase, 'leaderboard');
   assert.equal(v1.v.rank, 1);
-  assert.equal(sv.v.top[0].name, 'Ann');
+  assert.equal(sv.v.board.top[0].name, 'Ann');
+  assert.ok(sv.v.board.top[0].gained > 900);
+  assert.ok(sv.v.board.top[0].emoji);
+  assert.equal(sv.v.endsIn, null); // boardTime 0 = host advances
 
   // Phone drops and reconnects to the same seat.
   p2.disconnect();
@@ -108,14 +108,16 @@ test('full live game', async () => {
   await emit(p2b, 'player:answer', { qi: 1, answer: 'Lyon' });
   await wait(100);
   assert.equal(v1.v.result.correct, true);
-  screen.emit('host:next'); await wait(50); screen.emit('host:next'); await wait(80); // -> q3 poll (no timer)
+  assert.equal(v1.v.phase, 'leaderboard');
+  screen.emit('host:next'); await wait(80); // -> q3 poll (no timer)
   assert.equal(v1.v.question.type, 'poll');
   assert.equal(v1.v.endsIn, null);
   await emit(p1, 'player:answer', { qi: 2, answer: 0 });
   await emit(p2b, 'player:answer', { qi: 2, answer: 0 });
   await wait(100);
   assert.equal(sv.v.stats.counts[0], 2);
-  screen.emit('host:next'); await wait(80); // poll skips leaderboard -> q4
+  assert.equal(v1.v.phase, 'reveal'); // polls show results, not a leaderboard
+  screen.emit('host:next'); await wait(80); // -> q4
   assert.equal(v1.v.question.qi, 3);
   screen.emit('host:addTime', { seconds: 10 }); await wait(50);
   assert.ok(sv.v.endsIn > 15000);
@@ -191,4 +193,49 @@ test('AI draft limit for guests', async () => {
   const r = await host.call('/api/ai/draft', { topic: 'cats' });
   assert.equal(r.status, 429);
   assert.match(r.body.error, /3 AI drafts a day/);
+});
+
+test('auto-advance timers and top-5 drop-outs', async () => {
+  const host = client(); await host.call('/api/guest', { nickname: 'Timer' });
+  const tf = (t) => ({ type: 'tf', text: t, correct: [0], time: 60 });
+  const game = (await host.call('/api/games', { title: 'Auto', questions: [tf('a'), tf('b'), tf('c'), tf('d')] })).body;
+  const code = (await host.call('/api/rooms', { gameId: game.id, scoring: 'accuracy', answerTime: 5, boardTime: 3 })).body.code;
+  const screen = await connect({ extraHeaders: { cookie: host.cookie } }); const sv = latest(screen);
+  await emit(screen, 'host:open', { code });
+  const ps = [];
+  for (let i = 1; i <= 6; i++) { const s = await connect(); await emit(s, 'player:join', { code, name: `P${i}` }); ps.push(s); }
+  screen.emit('host:settings', { boardTime: 0 }); await wait(50);
+  assert.equal(sv.v.settings.boardTime, 0);
+  screen.emit('host:next'); await wait(80);
+  assert.ok(sv.v.endsIn > 4000 && sv.v.endsIn <= 5000); // host answer time overrides the question's 60 s
+  const round = async (qi, rightIdx) => { for (const [i, s] of ps.entries()) await emit(s, 'player:answer', { qi, answer: rightIdx.includes(i) ? 0 : 1 }); await wait(80); };
+  await round(0, [0, 1, 2, 3, 4]);
+  assert.deepEqual(sv.v.board.top.map((r) => r.name), ['P1', 'P2', 'P3', 'P4', 'P5']);
+  screen.emit('host:next'); await wait(80);
+  await round(1, [5]);
+  screen.emit('host:next'); await wait(80);
+  await round(2, [5]);
+  const b = sv.v.board;
+  assert.equal(b.top[0].name, 'P6');
+  assert.equal(b.top[0].prevRank, 6);
+  assert.equal(b.top[0].gained, 1000);
+  assert.equal(b.top[0].prevScore, 1000);
+  assert.deepEqual(b.dropped.map((r) => r.name), ['P5']);
+  assert.equal(b.dropped[0].rank, 6);
+  // Timed leaderboard advances on its own.
+  screen.emit('host:settings', { boardTime: 3 });
+  screen.emit('host:next'); await wait(80);
+  assert.equal(sv.v.question.qi, 3);
+  await round(3, [0]);
+  assert.equal(sv.v.phase, 'leaderboard');
+  assert.ok(sv.v.endsIn > 2000);
+  screen.emit('host:hold'); await wait(50);
+  assert.equal(sv.v.held, true);
+  assert.equal(sv.v.endsIn, null);
+  screen.emit('host:addTime', { seconds: 5 }); await wait(50);
+  assert.ok(sv.v.endsIn > 4000);
+  screen.emit('host:settings', { boardTime: 3 }); // last question: leaderboard -> end automatically
+  await wait(5300);
+  assert.equal(sv.v.phase, 'end');
+  for (const s of [screen, ...ps]) s.disconnect();
 });

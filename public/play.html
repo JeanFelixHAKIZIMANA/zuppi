@@ -16,6 +16,7 @@ button{font:inherit;border:0;border-radius:14px;color:#fff;cursor:pointer;touch-
 .err{color:#ff8a8a;min-height:1.4em}.muted{opacity:.7}
 .res{font-size:2.4rem;font-weight:900}.ok{color:#5ee39a}.bad{color:#ff8a8a}
 .team{padding:.8em;font-weight:800;font-size:1.1rem;margin:.3rem 0;width:100%}.team.on{outline:4px solid #fff}
+.rankbox{margin-top:1.5rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.15)}.mv{font-size:.5em;vertical-align:middle}.mv.up{color:#5ee39a}.mv.down{color:#ff8a8a}
 .net{position:fixed;top:0;left:0;right:0;background:#d64545;text-align:center;font-weight:700;padding:.3em;display:none}
 a{color:#b9a9ff}
 </style></head>
@@ -60,7 +61,7 @@ function answer(v,btn){
   setTimeout(render,120);
   socket.emit('player:answer',{qi:S.question.qi,answer:v},function(r){if(!r.ok&&S&&S.phase=='question'){S.answered=false;pending=null;render()}});
 }
-function top(){return el('div',{class:'top'},[el('span',{},[S.name]),el('span',{},[S.team>=0&&S.teams[S.team]?S.teams[S.team].name+' · ':'',S.score+' pts'])])}
+function top(){return el('div',{class:'top'},[el('span',{},[(S.emoji?S.emoji+' ':'')+S.name]),el('span',{},[S.team>=0&&S.teams[S.team]?S.teams[S.team].name+' · ':'',S.score+' pts'])])}
 function countdown(node){clearInterval(tick);if(S.endsIn==null){node.textContent='';return}var end=Date.now()+S.endsIn;
   var u=function(){node.textContent=Math.max(0,Math.ceil((end-Date.now())/1000))+'s'};u();tick=setInterval(u,500)}
 
@@ -84,17 +85,25 @@ function render(){
     else body=el('div',{class:'opts'+(q.options.length==2?'':' ')},q.options.map(function(o,i){return el('button',{class:'opt',style:'background:'+COLORS[i],onclick:function(){answer(i,this)}},[el('span',{},[SHAPES[i]]),el('span',{},[o])])}));
     show(head,el('div',{style:'font-weight:700;font-size:1.15rem'},[q.text]),body);countdown(t);return;
   }
-  if(s.phase=='reveal'){var r=s.result,k=[];
+  if(s.phase=='reveal'||s.phase=='leaderboard'){var r=s.result,k=[];
     if(r.correct===null)k.push(el('div',{class:'res'},[r.missed?'No vote':'Thanks for voting']));
     else if(r.missed)k.push(el('div',{class:'res bad'},["Time's up"]));
     else k.push(el('div',{class:'res '+(r.correct?'ok':'bad')},[r.correct?'Correct!':'Not this time']));
     if(r.points)k.push(el('div',{class:'big'},['+'+r.points]));
     if(!r.correct&&q.type!='poll')k.push(el('p',{},['Answer: '+(s.answers?s.answers.join(' / '):s.correct.map(function(c){return q.options[c]}).join(' / '))]));
-    return show(top(),el('div',{class:'c'},k));
+    if(s.phase=='leaderboard'){var mv=s.prevRank?s.prevRank-s.rank:0;
+      k.push(el('div',{class:'rankbox'},[el('div',{class:'muted'},['Your rank']),el('div',{class:'res'},['#'+s.rank,mv>0?el('span',{class:'mv up'},[' ▲'+mv]):null,mv<0?el('span',{class:'mv down'},[' ▼'+(-mv)]):null]),
+        el('div',{},['of '+s.of+' · '+s.score+' pts total'])]));
+      if(s.teamRank)k.push(el('p',{},['Team '+s.teams[s.team].name+' is #'+s.teamRank]));}
+    var nx=el('p',{class:'muted'});k.push(nx);
+    show(top(),el('div',{class:'c'},k));
+    var last=q.qi+1>=q.total,lbl=last?'Final results in ':'Next question in ';
+    if(s.endsIn!=null){var end=Date.now()+s.endsIn;var u=function(){nx.textContent=lbl+Math.max(0,Math.ceil((end-Date.now())/1000))+'s'};u();tick=setInterval(u,500)}
+    return;
   }
-  if(s.phase=='leaderboard'||s.phase=='end'){var k2=[el('div',{class:'muted'},[s.phase=='end'?'Final rank':'Your rank']),el('div',{class:'res'},['#'+s.rank]),el('p',{},['of '+s.of+' · '+s.score+' pts'])];
+  if(s.phase=='end'){var k2=[el('div',{class:'muted'},['Final rank']),el('div',{class:'res'},['#'+s.rank]),el('p',{},['of '+s.of+' · '+s.score+' pts'])];
     if(s.teamRank)k2.push(el('p',{},['Team '+s.teams[s.team].name+' is #'+s.teamRank]));
-    if(s.phase=='end'){localStorage.removeItem(key(code));k2.push(el('p',{style:'margin-top:2rem'},['Want to run your own? ',el('a',{href:'/'},['Host a game on '+brand])]))}
+    localStorage.removeItem(key(code));k2.push(el('p',{style:'margin-top:2rem'},['Want to run your own? ',el('a',{href:'/'},['Host a game on '+brand])]));
     return show(top(),el('div',{class:'c'},k2));
   }
 }
