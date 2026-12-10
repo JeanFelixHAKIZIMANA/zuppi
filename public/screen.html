@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Live game</title><link rel="stylesheet" href="/css/app.css">
+<title>Live game</title><link rel="stylesheet" href="/css/app.css"><link rel="stylesheet" href="/css/fun.css">
 <style>
 body{background:#14161f;color:#fff;min-height:100vh;overflow:hidden}
 .bar{display:flex;align-items:center;gap:1rem;padding:.8rem 1.5rem;background:rgba(255,255,255,.04)}
@@ -52,7 +52,7 @@ table td,table th{border-color:rgba(255,255,255,.12);font-size:1rem;color:#e6e7f
 .net{position:fixed;bottom:1rem;left:50%;transform:translateX(-50%);background:var(--bad);padding:.4em 1em;border-radius:99px;font-weight:700}
 </style></head>
 <body>
-<div class="bar"><span class="logo" data-brand>Zuppi</span><span id="title" class="grow" style="font-weight:700"></span>
+<div class="bar"><a class="logo" href="/" title="Home" data-brand style="text-decoration:none">Zuppi</a><span id="title" class="grow" style="font-weight:700"></span>
   <span id="count" class="pill"></span><span id="controls" class="row"></span></div>
 <main class="stage" id="stage"><p>Connecting…</p></main>
 <div class="net hidden" id="net">Reconnecting…</div>

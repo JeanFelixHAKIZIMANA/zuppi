@@ -39,7 +39,7 @@ async function loadDash() {
     h('span', { class: 'badge' }, 'LIVE'), h('span', { class: 't grow' }, `${r.title} · ${r.code} · ${r.players} players`),
     h('a', { class: 'btn sm primary', href: `/screen/${r.code}` }, 'Open screen'))));
   $('#games').replaceChildren(...(games.length ? games.map((x) => h('div', { class: 'item' },
-    h('div', { class: 'grow' }, h('div', { class: 't' }, x.title), h('div', { class: 'small muted' },
+    h('div', { class: 'grow' }, h('div', { class: 't' }, x.title, x.style === 'fun' && h('span', { class: 'badge', style: 'margin-left:.5em' }, '🎉 Fun')), h('div', { class: 'small muted' },
       `${x.count} question${x.count === 1 ? '' : 's'}`, x.expiresAt ? ` · deleted in ${fmtLeft(x.expiresAt - Date.now())}` : '')),
     h('button', { class: 'btn sm', onclick: () => openGame(x.id) }, 'Edit'),
     h('button', { class: 'btn sm', onclick: async () => { await api(`/api/games/${x.id}/duplicate`, { method: 'POST' }); loadDash(); } }, 'Duplicate'),
@@ -47,7 +47,7 @@ async function loadDash() {
     h('button', { class: 'btn sm primary', onclick: () => { current = { id: x.id }; openStart(); } }, 'Start')))
     : [h('p', { class: 'muted' }, 'No games yet. Start a new one, draft one with AI, or pick a template below.')]));
   $('#templates').replaceChildren(...templates.map((t) => h('div', { class: 'item' },
-    h('div', { class: 'grow' }, h('div', { class: 't' }, t.title), h('div', { class: 'small muted' }, `${t.count} questions`)),
+    h('div', { class: 'grow' }, h('div', { class: 't' }, t.title), h('div', { class: 'small muted' }, `${t.count} questions · ${t.style === 'fun' ? '🎉 Fun' : 'Calm'}`)),
     h('button', { class: 'btn sm', onclick: async () => { const g2 = await api(`/api/templates/${t.id}/use`, { method: 'POST' }); openGame(g2.id); } }, 'Use'))));
   $('#runs').replaceChildren(...(runs.length ? runs.map((r) => h('div', { class: 'item' },
     h('div', { class: 'grow' }, h('div', { class: 't' }, r.title), h('div', { class: 'small muted' }, `${new Date(r.createdAt).toLocaleString()} · ${r.players} players`)),
@@ -75,7 +75,16 @@ async function openGame(gid) {
 }
 function markDirty() { dirty = true; $('#saveState').textContent = 'Unsaved changes'; }
 
+const STYLE_HINT = { calm: 'Clean and quiet. Good for meetings, classes and talks.', fun: 'Bright colours, emoji answers and celebrations. Good for parties, youth nights and weddings.' };
+function renderStyle() {
+  current.style = current.style === 'fun' ? 'fun' : 'calm';
+  $$('#styleSeg button').forEach((b) => b.classList.toggle('on', b.dataset.v === current.style));
+  $('#styleHint').textContent = STYLE_HINT[current.style];
+}
+$('#styleSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; current.style = b.dataset.v; markDirty(); renderStyle(); });
+
 function renderEditor() {
+  renderStyle();
   $('#title').value = current.title;
   $('#problems').textContent = '';
   $('#questions').replaceChildren(...current.questions.map(renderQ));
@@ -127,7 +136,7 @@ function renderQ(q, i) {
 
 async function saveGame() {
   current.title = $('#title').value;
-  const saved = await api(`/api/games/${current.id}`, { method: 'PUT', body: { title: current.title, questions: current.questions } });
+  const saved = await api(`/api/games/${current.id}`, { method: 'PUT', body: { title: current.title, style: current.style, questions: current.questions } });
   current = { ...saved, problems: undefined };
   dirty = false;
   renderEditor();

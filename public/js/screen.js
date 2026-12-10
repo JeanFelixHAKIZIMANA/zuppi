@@ -67,14 +67,20 @@ function ring() {
   return box;
 }
 
+const fun = () => S.style === 'fun';
+const shape = (i) => (fun() ? FUN_SHAPES : OPT_SHAPES)[i];
 function optionBox(text, i, extra = {}) {
-  return h('div', { class: `o ${extra.dim ? 'dim' : ''}`, style: `background:${OPT_COLORS[i]}` },
+  return h('div', { class: `o ${extra.dim ? 'dim' : ''}`, style: `background:${(fun() ? FUN_COLORS : OPT_COLORS)[i]}` },
     extra.pct != null && h('div', { class: 'bar2', style: `width:${extra.pct}%` }),
-    h('span', {}, OPT_SHAPES[i]), h('span', {}, text), extra.n != null && h('span', { class: 'n' }, extra.n));
+    h('span', {}, shape(i)), h('span', {}, text), extra.n != null && h('span', { class: 'n' }, extra.n));
 }
 
 // ---------- render ----------
+let lastPhase = null;
 function render() {
+  setFun(fun());
+  const entered = S.phase !== lastPhase;
+  lastPhase = S.phase;
   document.title = `${S.title} · ${S.code}`;
   $('#title').textContent = S.title;
   $('#count').textContent = `${S.connected}/${S.playerCount} players`;
@@ -83,6 +89,7 @@ function render() {
   $('#stage').style.overflow = S.phase === 'leaderboard' ? 'hidden' : 'auto'; // falling rows leave the screen
   clearInterval(tick);
   ({ lobby: renderLobby, question: renderQuestion, reveal: renderQuestion, leaderboard: renderBoard, end: renderEnd })[S.phase]();
+  if (entered && S.phase === 'end') emojiRain(70);
 }
 
 function renderLobby() {
@@ -122,7 +129,7 @@ function renderQuestion() {
 function answerText() {
   const q = S.question;
   if (q.type === 'type') return S.answers.join(' / ');
-  return S.correct.map((c) => `${OPT_SHAPES[c]} ${q.options[c]}`).join('  ·  ');
+  return S.correct.map((c) => `${shape(c)} ${q.options[c]}`).join('  ·  ');
 }
 
 // Count a number up from `from` to `to`.
@@ -161,6 +168,7 @@ function renderBoard() {
     const el = h('div', { class: `r2 ${dropped ? 'dropped' : ''}`, style: team ? `border-left:6px solid ${team.color}` : '' },
       h('span', { class: 'rank' }, `${!b.first && r.prevRank ? r.prevRank : r.rank}`),
       h('span', { class: 'emo' }, r.emoji || '🙂'),
+      fun() && r.rank === 1 && !dropped && h('span', {}, '👑'),
       h('span', { class: 'nm' }, r.name),
       !dropped && moved > 0 && h('span', { class: 'mv up' }, `▲${moved}`),
       !dropped && moved < 0 && h('span', { class: 'mv down' }, `▼${-moved}`),
@@ -203,6 +211,7 @@ function renderBoard() {
         setTimeout(() => (el.rankEl.textContent = r.rank), 450);
       }
       setTimeout(() => list.classList.add('show-moves'), 900);
+      if (fun() && b.top.some((r) => r.gained > 0)) emojiRain(24);
       for (const { el, r } of drops) { el.classList.add('fall'); countUp(el.score, r.prevScore, r.score, 600); }
     }, 900);
   }));
@@ -214,7 +223,7 @@ function renderEnd() {
     h('div', { class: 'pill', style: `background:${t.color};font-size:1.3rem` }, `${i + 1}. ${t.name} · ${t.avg.toLocaleString()} avg`))));
   const medals = ['🥇', '🥈', '🥉'];
   parts.push(h('div', { class: 'lb' }, S.top.map((p, i) => h('div', { class: 'r', style: p.team >= 0 && S.teams[p.team] ? `border-left:6px solid ${S.teams[p.team].color}` : '' },
-    h('span', {}, i < 3 ? medals[i] : `${i + 1}`), h('span', {}, `${p.emoji || ''} ${p.name}`), h('span', { class: 's' }, p.score.toLocaleString())))));
+    h('span', {}, i < 3 ? medals[i] : `${i + 1}`), h('span', {}, `${p.emoji || ''} ${p.name}${fun() && i === 0 ? ' 👑' : ''}`), h('span', { class: 's' }, p.score.toLocaleString())))));
   parts.push(h('div', { style: 'max-width:900px;margin:0 auto;width:100%' }, h('table', {},
     h('tr', {}, h('th', {}, 'Question'), h('th', {}, 'Answered'), h('th', {}, 'Correct')),
     S.perQuestion.map((q) => h('tr', {}, h('td', {}, q.text), h('td', {}, q.answered), h('td', {}, q.type === 'poll' ? 'poll' : q.answered ? `${Math.round((100 * q.correct) / q.answered)}%` : '–'))))));

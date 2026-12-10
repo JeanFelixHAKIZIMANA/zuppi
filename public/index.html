@@ -24,7 +24,7 @@ h1{font-size:2.4rem;line-height:1.1;letter-spacing:-.03em;margin:.2em 0 .4em;gri
 <script>
 fetch('/api/me').then(r=>r.json()).then(m=>{
   document.title=m.brand+': live quizzes and polls';document.querySelectorAll('[data-brand]').forEach(e=>e.textContent=m.brand);
-  if(m.user){const f=document.getElementById('host');f.querySelector('p').textContent='Welcome back, '+m.user.nickname+'.';f.querySelector('div').remove();}
+  if(m.user){const f=document.getElementById('host');f.querySelector('p').textContent='Welcome back, '+m.user.nickname+'.';f.querySelector('div').remove();f.querySelector('button').textContent='Go to my games';}
 });
 document.getElementById('host').onsubmit=async e=>{e.preventDefault();
   const nick=document.getElementById('nick');const r=await fetch('/api/guest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:nick?nick.value:''})});

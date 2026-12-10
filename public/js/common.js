@@ -22,6 +22,44 @@ async function api(path, opts = {}) {
 }
 const OPT_COLORS = ['var(--a)', 'var(--b)', 'var(--c)', 'var(--d)', 'var(--e)', 'var(--f)'];
 const OPT_SHAPES = ['▲', '◆', '●', '■', '★', '⬟'];
+const FUN_SHAPES = ['🍓', '🫐', '🍋', '🥝', '🍇', '🍊'];
+const FUN_COLORS = ['var(--fa)', 'var(--fb)', 'var(--fc)', 'var(--fd)', 'var(--fe)', 'var(--ff)'];
+const PARTY = ['🎉', '🎊', '✨', '🥳', '🌟', '🎈', '💥', '🍭'];
+
+// Fun style: colourful theme plus floating emoji in the background.
+function setFun(on) {
+  document.body.classList.toggle('fun', on);
+  let fx = document.querySelector('.fx');
+  if (on && !fx) {
+    fx = document.createElement('div');
+    fx.className = 'fx';
+    for (let i = 0; i < 14; i++) {
+      const s = document.createElement('span');
+      s.textContent = PARTY[i % PARTY.length];
+      s.style.left = `${Math.random() * 100}%`;
+      s.style.animationDuration = `${14 + Math.random() * 14}s`;
+      s.style.animationDelay = `${-Math.random() * 20}s`;
+      fx.append(s);
+    }
+    document.body.prepend(fx);
+  } else if (!on && fx) fx.remove();
+}
+// A shower of emoji across the screen (fun style only).
+function emojiRain(n = 40, set = PARTY) {
+  if (!document.body.classList.contains('fun')) return;
+  const box = document.createElement('div');
+  box.className = 'rain';
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('span');
+    s.textContent = set[Math.floor(Math.random() * set.length)];
+    s.style.left = `${Math.random() * 100}%`;
+    s.style.animationDelay = `${Math.random() * 0.9}s`;
+    s.style.fontSize = `${1.6 + Math.random() * 1.8}rem`;
+    box.append(s);
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), 4000);
+}
 function fmtLeft(ms) {
   if (ms <= 0) return 'now';
   const hrs = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000);

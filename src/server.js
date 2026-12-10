@@ -100,29 +100,29 @@ function insertGame(user, game) {
   const ttl = auth.limitsFor(user).gameTtlMs;
   const gid = id(10);
   q('INSERT INTO games (id, owner_id, title, data, created_at, updated_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(gid, user.id, game.title, JSON.stringify({ questions: game.questions }), now, now, ttl ? now + ttl : null);
+    .run(gid, user.id, game.title, JSON.stringify({ style: game.style, questions: game.questions }), now, now, ttl ? now + ttl : null);
   return q('SELECT * FROM games WHERE id = ?').get(gid);
 }
 
 app.get('/api/games', auth.requireUser, (req, res) => {
   const rows = q('SELECT * FROM games WHERE owner_id = ? ORDER BY updated_at DESC').all(req.user.id);
-  res.json({ games: rows.map((g) => ({ id: g.id, title: g.title, count: JSON.parse(g.data).questions.length, updatedAt: g.updated_at, expiresAt: g.expires_at })), rooms: roomsOf(req.user.id) });
+  res.json({ games: rows.map((g) => ({ id: g.id, title: g.title, style: JSON.parse(g.data).style || 'calm', count: JSON.parse(g.data).questions.length, updatedAt: g.updated_at, expiresAt: g.expires_at })), rooms: roomsOf(req.user.id) });
 });
 app.post('/api/games', auth.requireUser, wrap((req, res) => res.json(gameOut(insertGame(req.user, cleanGame(req.body))))));
 app.get('/api/games/:id', auth.requireUser, wrap((req, res) => res.json(gameOut(ownGame(req)))));
 app.put('/api/games/:id', auth.requireUser, wrap((req, res) => {
   ownGame(req);
   const game = cleanGame(req.body);
-  q('UPDATE games SET title = ?, data = ?, updated_at = ? WHERE id = ?').run(game.title, JSON.stringify({ questions: game.questions }), Date.now(), req.params.id);
+  q('UPDATE games SET title = ?, data = ?, updated_at = ? WHERE id = ?').run(game.title, JSON.stringify({ style: game.style, questions: game.questions }), Date.now(), req.params.id);
   res.json({ ...gameOut(ownGame(req)), problems: problems(game) });
 }));
 app.delete('/api/games/:id', auth.requireUser, wrap((req, res) => { ownGame(req); q('DELETE FROM games WHERE id = ?').run(req.params.id); res.json({ ok: true }); }));
 app.post('/api/games/:id/duplicate', auth.requireUser, wrap((req, res) => {
   const g = gameOut(ownGame(req));
-  res.json(gameOut(insertGame(req.user, cleanGame({ title: `${g.title} (copy)`.slice(0, 100), questions: g.questions }))));
+  res.json(gameOut(insertGame(req.user, cleanGame({ title: `${g.title} (copy)`.slice(0, 100), style: g.style, questions: g.questions }))));
 }));
 
-app.get('/api/templates', (_req, res) => res.json({ templates: TEMPLATES.map((t) => ({ id: t.id, title: t.title, count: t.questions.length })) }));
+app.get('/api/templates', (_req, res) => res.json({ templates: TEMPLATES.map((t) => ({ id: t.id, title: t.title, style: t.style, count: t.questions.length })) }));
 app.post('/api/templates/:tid/use', auth.requireUser, wrap((req, res) => {
   const t = TEMPLATES.find((x) => x.id === req.params.tid);
   if (!t) throw fail(404, 'Template not found.');

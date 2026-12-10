@@ -22,7 +22,7 @@ export function createRoom({ game, gameId, owner, cap, scoring, teams, teamPick,
   do code = roomCode(); while (rooms.has(code));
   const room = {
     code, gameId, ownerId: owner.id, hostName: owner.nickname, cap,
-    title: game.title, questions: game.questions,
+    title: game.title, style: game.style === 'fun' ? 'fun' : 'calm', questions: game.questions,
     settings: {
       scoring: scoring === 'accuracy' ? 'accuracy' : 'speed',
       teams: [0, 2, 3, 4].includes(Number(teams)) ? Number(teams) : 0,
@@ -117,7 +117,7 @@ const connectedCount = (room) => [...room.players.values()].filter((p) => p.conn
 
 function screenState(room) {
   const s = {
-    code: room.code, title: room.title, phase: room.phase, settings: room.settings, cap: room.cap,
+    code: room.code, title: room.title, style: room.style, phase: room.phase, settings: room.settings, cap: room.cap,
     hostName: room.hostName, total: room.questions.length, teams: TEAMS.slice(0, room.settings.teams),
     playerCount: room.players.size, connected: connectedCount(room), runId: room.runId, qi: room.qi,
   };
@@ -152,7 +152,7 @@ function screenState(room) {
 }
 
 function playerState(room, p) {
-  const s = { code: room.code, title: room.title, phase: room.phase, name: p.name, emoji: p.emoji, score: p.score, team: p.team,
+  const s = { code: room.code, title: room.title, style: room.style, phase: room.phase, name: p.name, emoji: p.emoji, score: p.score, team: p.team,
     teams: TEAMS.slice(0, room.settings.teams), teamPick: room.settings.teamPick };
   if (['question', 'reveal', 'leaderboard'].includes(room.phase)) {
     const qq = curQ(room);

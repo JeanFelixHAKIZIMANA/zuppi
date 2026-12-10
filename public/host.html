@@ -2,7 +2,7 @@
 <title>Host</title><link rel="stylesheet" href="/css/app.css"></head>
 <body>
 <div class="topbar">
-  <a class="logo" href="/host" data-brand>Zuppi</a><span class="grow"></span>
+  <a class="logo" href="/" title="Home" data-brand>Zuppi</a><span class="grow"></span>
   <span id="who" class="small"></span>
   <button class="btn sm primary hidden" id="saveBtn">Save my games</button>
   <button class="btn sm hidden" id="logoutBtn">Sign out</button>
@@ -30,6 +30,9 @@
       <span id="saveState" class="small muted"></span>
       <button class="btn" id="aiOpen">AI draft</button><button class="btn" id="saveGame">Save</button><button class="btn primary" id="startGame">Start live game</button></div>
     <input id="title" type="text" maxlength="100" placeholder="Game title" style="font-size:1.4rem;font-weight:700">
+    <div class="row"><span class="small muted" style="font-weight:600">Style</span>
+      <div class="seg" id="styleSeg"><button type="button" data-v="calm">Calm</button><button type="button" data-v="fun">🎉 Fun</button></div>
+      <span class="small muted" id="styleHint"></span></div>
     <div id="problems" class="err"></div>
     <div id="questions" class="stack"></div>
     <div class="row"><span class="muted small">Add:</span>
