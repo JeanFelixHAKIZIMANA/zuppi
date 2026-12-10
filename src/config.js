@@ -25,6 +25,9 @@ export const TIMER = { min: 5, max: 120, default: 20 };
 export const AI = {
   provider: process.env.AI_PROVIDER || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+  // Tried in order when the main model is busy (503/429) or failing.
+  geminiFallbacks: (process.env.GEMINI_FALLBACK_MODELS ?? 'gemini-3.6-flash,gemini-3.5-flash-lite')
+    .split(',').map((m) => m.trim()).filter(Boolean),
   model: process.env.AI_MODEL || 'claude-opus-5-5',
   effort: process.env.AI_EFFORT || 'low',
 };

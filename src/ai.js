@@ -56,17 +56,37 @@ async function callModel(prompt) {
   return provider === 'gemini' ? callGemini(prompt) : callClaude(prompt);
 }
 
+// Turn raw Gemini errors (JSON blobs) into a sentence a host can act on.
+function friendly(e, busy = false) {
+  const code = Number(e?.status ?? e?.code);
+  if (busy || [429, 500, 502, 503, 504].includes(code)) return new Error('The AI is very busy right now. Please try again in a minute.');
+  if (code === 400 || code === 401 || code === 403) return new Error('The AI key on this server was refused. Check GEMINI_API_KEY.');
+  return new Error('The AI could not draft questions right now. Please try again.');
+}
+
 async function callGemini(prompt) {
   gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY,
     ...(process.env.GEMINI_BASE_URL ? { httpOptions: { baseUrl: process.env.GEMINI_BASE_URL } } : {}) });
   // Same schema minus additionalProperties, which Gemini's schema subset doesn't need.
   const strip = (o) => (Array.isArray(o) ? o.map(strip) : o && typeof o === 'object'
     ? Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'additionalProperties').map(([k, v]) => [k, strip(v)])) : o);
-  const response = await gemini.models.generateContent({
-    model: AI.geminiModel,
-    contents: prompt,
-    config: { systemInstruction: SYSTEM, responseMimeType: 'application/json', responseJsonSchema: strip(DRAFT_SCHEMA) },
-  });
+  const config = { systemInstruction: SYSTEM, responseMimeType: 'application/json', responseJsonSchema: strip(DRAFT_SCHEMA) };
+  // Busy models (503 high demand, 429 rate limit, 500) are common: retry once, then move to the next model.
+  const models = [...new Set([AI.geminiModel, ...AI.geminiFallbacks])];
+  let response, lastErr;
+  outer: for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try { response = await gemini.models.generateContent({ model, contents: prompt, config }); break outer; } catch (e) {
+        lastErr = e;
+        const code = Number(e?.status ?? e?.code);
+        const busy = [429, 500, 502, 503, 504].includes(code) || /UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand/i.test(String(e?.message));
+        if (code === 404) break; // model name not available for this key: try the next one
+        if (!busy) throw friendly(e);
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 800 + Math.random() * 700));
+      }
+    }
+  }
+  if (!response) throw friendly(lastErr, true);
   const text = response.text;
   try { return JSON.parse(text); } catch { throw new Error('The AI returned no questions. Try different wording.'); }
 }
