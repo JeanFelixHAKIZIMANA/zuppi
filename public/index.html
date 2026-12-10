@@ -29,4 +29,9 @@ fetch('/api/me').then(r=>r.json()).then(m=>{
 document.getElementById('host').onsubmit=async e=>{e.preventDefault();
   const nick=document.getElementById('nick');const r=await fetch('/api/guest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:nick?nick.value:''})});
   const j=await r.json();if(!r.ok)return document.getElementById('hostErr').textContent=j.error;location.href='/host';};
-</script></body></html>
+</script>
+<script>
+window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments);};
+</script>
+<script defer src="/_vercel/speed-insights/script.js"></script>
+</body></html>
