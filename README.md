@@ -39,12 +39,30 @@ npm test   # end-to-end tests: guest host, live game with phones, reconnect, kic
 
 Games and rooms carry `visibility` (private by default) and `licence` fields so a public library can be added later without a rebuild.
 
+## Deploy
+
+Zuppi needs **one always-running Node server** with a **persistent disk**: live rooms are held in memory and games are saved to a SQLite file. Serverless hosts such as Vercel run many short-lived copies that cannot share a live room and lose files on disk, so use a container host instead.
+
+**Railway** (config in `railway.json`)
+1. New Project → Deploy from GitHub repo → pick this repo. It builds the `Dockerfile`.
+2. Add a Volume to the service, mount path `/data`.
+3. Variables: `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `MAIL_FROM`, `GOOGLE_CLIENT_ID`.
+4. Settings → Networking → Generate Domain. Keep replicas at 1.
+
+**Render** (blueprint in `render.yaml`)
+1. New → Blueprint → pick this repo. It creates a Starter web service with a 1 GB disk at `/data`.
+2. Fill in the secret variables when asked.
+
+After the first deploy:
+- **Google sign-in:** in Google Cloud Console → Credentials → your OAuth client, add the site's URL (e.g. `https://zuppi.up.railway.app`) under *Authorised JavaScript origins*.
+- **Email links:** Resend only delivers to other people once your sending domain is verified; set `MAIL_FROM` to an address on that domain.
+- `BASE_URL` is optional: the app uses the site's own address (or Railway/Render's) for QR codes and email links. Set it if you add a custom domain.
+
+The server reads `.env` only when you run it yourself; on a host, put the same keys in its variables page. Never commit `.env`.
+
 ## Production notes
 
-- Set `NODE_ENV=production` and `BASE_URL` to the public https URL (secure cookies, QR links, email links).
-- Live rooms are held in memory, so run **one** server process. A restart ends running games (saved games and results are in SQLite). Scaling out later means a Socket.IO adapter (e.g. Redis) and moving room state out of memory.
-- Email sign-in uses Resend when `RESEND_API_KEY` is set; otherwise the link is printed to the server log (and shown on screen outside production).
-- Google sign-in needs `GOOGLE_CLIENT_ID` with your domain listed as an authorised JavaScript origin.
+- Live rooms are in memory, so run **one** instance. A redeploy or restart ends running games (saved games and results stay on the disk). Scaling out later means a Socket.IO Redis adapter and moving room state out of memory.
 - Rate limits for guest creation, sign-in emails and AI calls are in memory, per IP and per user.
 
 ## Not in the MVP yet
