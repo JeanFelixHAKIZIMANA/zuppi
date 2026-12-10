@@ -158,7 +158,7 @@ async function regenerate(i, btn) {
 let aiTarget = 'current';
 function openAi(target) {
   aiTarget = target;
-  $('#aiErr').textContent = '';
+  $('#aiErr').textContent = me.aiEnabled ? '' : 'AI drafts are not set up on this server yet (add GEMINI_API_KEY or ANTHROPIC_API_KEY).';
   $('#aiLeft').textContent = `${me.aiLeft} of ${me.limits.aiPerDay} drafts left today.`;
   $('#aiDlg').showModal();
 }

@@ -23,6 +23,8 @@ export const LIMITS = {
 export const TIMER = { min: 5, max: 120, default: 20 };
 
 export const AI = {
+  provider: process.env.AI_PROVIDER || '',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
   model: process.env.AI_MODEL || 'claude-opus-5-5',
   effort: process.env.AI_EFFORT || 'low',
 };

@@ -159,6 +159,28 @@ test('room cap, kick', async () => {
   for (const s of [screen, a, b]) s.disconnect();
 });
 
+test('player can leave mid-game; remaining answers end the question', async () => {
+  const host = client(); await host.call('/api/guest', { nickname: 'Leave' });
+  const game = (await host.call('/api/games', { title: 'L', questions: [{ type: 'tf', text: 'x', correct: [0], time: 60 }] })).body;
+  const code = (await host.call('/api/rooms', { gameId: game.id, boardTime: 0 })).body.code;
+  const screen = await connect({ extraHeaders: { cookie: host.cookie } }); const sv = latest(screen);
+  await emit(screen, 'host:open', { code });
+  const a = await connect(); const b = await connect();
+  await emit(a, 'player:join', { code, name: 'A' }); const jb = await emit(b, 'player:join', { code, name: 'B' });
+  screen.emit('host:next'); await wait(80);
+  await emit(a, 'player:answer', { qi: 0, answer: 0 });
+  await wait(50);
+  assert.equal(sv.v.phase, 'question');
+  assert.equal((await emit(b, 'player:leave', {})).ok, true);
+  await wait(80);
+  assert.equal(sv.v.phase, 'leaderboard'); // B left, everyone left has answered
+  assert.equal(sv.v.playerCount, 1);
+  const again = await emit(b, 'player:join', { code, token: jb.token });
+  assert.equal(again.ok, false); // the old seat is gone; B must join again with a nickname
+  assert.equal((await emit(b, 'player:join', { code, name: 'B' })).ok, true);
+  for (const s of [screen, a, b]) s.disconnect();
+});
+
 test('guest upgrade keeps games; existing account merges; expiry deletes guest games', async () => {
   const auth = await import('../src/auth.js');
   const host = client(); await host.call('/api/guest', { nickname: 'Guesty' });

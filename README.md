@@ -8,7 +8,7 @@ Requires Node 22.13+ (uses the built-in `node:sqlite`).
 
 ```bash
 npm install
-cp .env.example .env   # optional; set ANTHROPIC_API_KEY for AI drafts
+cp .env.example .env   # optional; set GEMINI_API_KEY or ANTHROPIC_API_KEY for AI drafts
 npm start
 ```
 
@@ -26,7 +26,8 @@ npm test   # end-to-end tests: guest host, live game with phones, reconnect, kic
 | Upgrade with email link or Google: same record becomes a full account and keeps its games; if the email already has an account, the guest's games move to it and the guest row is deleted | `signInWithEmail` in `src/auth.js` |
 | Guest limits: games deleted 72 h after creation, 3 AI drafts a day, 50 players a room (signed in: 200). Countdown banner asks guests to save | `src/config.js`, `cleanupExpired` in `src/server.js`, `public/js/host.js` |
 | Editor: multiple choice, true/false, type-answer, poll; image link per question; timer 5 to 120 s or no timer | `public/js/host.js`, `src/games.js` |
-| AI draft: topic or pasted text to 10 editable questions; regenerate one question | `src/ai.js` |
+| AI draft: topic or pasted text to 10 editable questions; regenerate one question. Uses Gemini when GEMINI_API_KEY is set, Claude when ANTHROPIC_API_KEY is set (AI_PROVIDER picks if both) | `src/ai.js` |
+| Players can leave at any point (Leave), or close the results screen (Done) | `player:leave` in `src/live.js`, `public/play.html` |
 | Live engine: QR + 6-letter code, nickname filter, host can remove players, auto-reconnect to the same seat, +10 s button | `src/live.js`, `public/play.html` |
 | Scoring: speed (500 to 1000 points by answer time) or accuracy (1000 per correct answer), chosen per session | `pointsFor` in `src/live.js` |
 | Team mode: 2 to 4 teams, auto-balanced or players pick; team score is the average per member | `src/live.js` |
@@ -47,7 +48,7 @@ Zuppi needs **one always-running Node server** with a **persistent disk**: live 
 **Railway** (config in `railway.json`)
 1. New Project → Deploy from GitHub repo → pick this repo. It builds the `Dockerfile`.
 2. Add a Volume to the service, mount path `/data`.
-3. Variables: `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `MAIL_FROM`, `GOOGLE_CLIENT_ID`.
+3. Variables: `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`), `RESEND_API_KEY`, `MAIL_FROM`, `GOOGLE_CLIENT_ID`.
 4. Settings → Networking → Generate Domain. Keep replicas at 1.
 
 **Render** (blueprint in `render.yaml`)

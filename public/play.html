@@ -17,6 +17,8 @@ button{font:inherit;border:0;border-radius:14px;color:#fff;cursor:pointer;touch-
 .res{font-size:2.4rem;font-weight:900}.ok{color:#5ee39a}.bad{color:#ff8a8a}
 .team{padding:.8em;font-weight:800;font-size:1.1rem;margin:.3rem 0;width:100%}.team.on{outline:4px solid #fff}
 .rankbox{margin-top:1.5rem;padding-top:1rem;border-top:1px solid rgba(255,255,255,.15)}.mv{font-size:.5em;vertical-align:middle}.mv.up{color:#5ee39a}.mv.down{color:#ff8a8a}
+.leave{background:rgba(255,255,255,.14);padding:.25em .7em;border-radius:99px;font-size:.85rem;font-weight:700;margin-left:.6rem}
+.row2{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap;margin-top:1rem}.ghost{background:rgba(255,255,255,.14);padding:.8em 1.2em;font-weight:700}
 .net{position:fixed;top:0;left:0;right:0;background:#d64545;text-align:center;font-weight:700;padding:.3em;display:none}
 a{color:#b9a9ff}
 </style></head>
@@ -39,7 +41,7 @@ function show(){app.replaceChildren.apply(app,arguments)}
 var socket=io({transports:['websocket','polling'],reconnectionDelay:500,reconnectionDelayMax:3000});
 socket.on('connect',function(){net.style.display='none';var t=code&&localStorage.getItem(key(code));if(t)join(null,t)});
 socket.on('disconnect',function(){if(joined)net.style.display='block'});
-socket.on('state',function(s){S=s;pending=null;render()});
+socket.on('state',function(s){if(!joined)return;S=s;pending=null;render()});
 socket.on('kicked',function(){localStorage.removeItem(key(code));joined=false;show(el('div',{class:'c'},[el('div',{class:'big'},['You were removed from this game.'])]))});
 
 function joinForm(err){
@@ -65,12 +67,25 @@ function answer(v,btn){
   setTimeout(render,120);
   socket.emit('player:answer',{qi:S.question.qi,answer:v},function(r){if(!r.ok&&S&&S.phase=='question'){S.answered=false;pending=null;render()}});
 }
-function top(){return el('div',{class:'top'},[el('span',{},[(S.emoji?S.emoji+' ':'')+S.name]),el('span',{},[S.team>=0&&S.teams[S.team]?S.teams[S.team].name+' · ':'',S.score+' pts'])])}
+function leaveBtn(){return el('button',{class:'leave',onclick:leave},[S&&S.phase=='end'?'Done':'Leave'])}
+function top(){return el('div',{class:'top'},[el('span',{},[(S.emoji?S.emoji+' ':'')+S.name]),el('span',{},[S.team>=0&&S.teams[S.team]?S.teams[S.team].name+' · ':'',S.score+' pts',leaveBtn()])])}
+// Leave the game at any point (or close the results screen at the end).
+function leave(){
+  var ending=S&&S.phase=='end';
+  if(!ending&&!confirm('Leave this game? Your score will be removed.'))return;
+  clearInterval(tick);
+  var finish=function(){localStorage.removeItem(key(code));joined=false;S=null;document.body.classList.remove('fun');
+    show(el('div',{class:'c'},[el('div',{class:'big'},[ending?'Thanks for playing!':'You left the game']),
+      el('div',{class:'row2'},[el('button',{class:'go',style:'width:auto;padding:.8em 1.4em',onclick:function(){code='';history.replaceState(null,'','/play');joinForm()}},['Join a game']),
+        el('a',{class:'ghost',href:'/',style:'border-radius:14px;color:#fff;text-decoration:none;display:inline-flex;align-items:center'},['Home'])])]))};
+  if(ending)return finish();
+  socket.emit('player:leave',{},finish);
+}
 function countdown(node){clearInterval(tick);if(S.endsIn==null){node.textContent='';return}var end=Date.now()+S.endsIn;
   var u=function(){node.textContent=Math.max(0,Math.ceil((end-Date.now())/1000))+'s'};u();tick=setInterval(u,500)}
 
 function render(){
-  clearInterval(tick);var s=S,q=s.question;
+  clearInterval(tick);if(!S)return;var s=S,q=s.question;
   document.body.classList.toggle('fun',isFun());
   var rk=s.phase+(q?q.qi:''),fresh=rk!==lastKey;lastKey=rk;
   if(s.team>=0&&s.teams[s.team])document.body.style.boxShadow='inset 0 6px 0 '+s.teams[s.team].color;
@@ -83,7 +98,7 @@ function render(){
     return show(top(),el('div',{class:'c'},kids));
   }
   if(s.phase=='question'){
-    var t=el('span');var head=el('div',{class:'top'},[el('span',{},['Q'+(q.qi+1)+' / '+q.total]),t]);
+    var t=el('span');var head=el('div',{class:'top'},[el('span',{},['Q'+(q.qi+1)+' / '+q.total]),el('span',{},[t,leaveBtn()])]);
     if(s.answered){show(head,el('div',{class:'c'},[el('div',{class:'big'},[isFun()?'Locked in 🔒':'Locked in']),el('p',{class:'muted'},['Waiting for everyone…'])]));countdown(t);return}
     var body;
     if(q.type=='type'){var inp=el('input',{maxLength:80,placeholder:'Your answer',autocomplete:'off'});
