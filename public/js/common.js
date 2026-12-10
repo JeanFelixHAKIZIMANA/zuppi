@@ -17,6 +17,10 @@ function h(tag, attrs = {}, ...kids) {
 async function api(path, opts = {}) {
   const r = await fetch(path, { method: opts.method || (opts.body ? 'POST' : 'GET'), headers: opts.body ? { 'Content-Type': 'application/json' } : {}, body: opts.body ? JSON.stringify(opts.body) : undefined });
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && !opts.quiet && typeof location !== 'undefined' && location.pathname.startsWith('/host')) {
+    // Session ended (signed out elsewhere, or the server lost it): reload so the page shows sign-in again.
+    alert('Your sign-in has expired. Please sign in again.'); location.reload();
+  }
   if (!r.ok) throw Object.assign(new Error(j.error || 'Request failed'), { status: r.status });
   return j;
 }

@@ -8,7 +8,7 @@ import { Server } from 'socket.io';
 import QRCode from 'qrcode';
 import { q } from './db.js';
 import { id, today } from './util.js';
-import { BRAND, PORT, BASE_URL, LIMITS, GOOGLE_CLIENT_ID } from './config.js';
+import { BRAND, PORT, BASE_URL, LIMITS, GOOGLE_CLIENT_ID, DB_PATH } from './config.js';
 import { cleanNickname } from './filter.js';
 import { cleanGame, problems, TEMPLATES } from './games.js';
 import { draftQuestions, regenerateOne, aiProvider } from './ai.js';
@@ -181,7 +181,12 @@ app.get('/api/runs/:id/csv', auth.requireUser, wrap((req, res) => {
   res.type('text/csv').attachment(name).send(resultsCsv(JSON.parse(r.results)));
 }));
 
-app.get('/healthz', (_req, res) => res.json({ ok: true }));
+// On Railway, RAILWAY_VOLUME_MOUNT_PATH is set only when a volume is attached. Without one, every deploy wipes
+// the database: users, sign-ins and games.
+const onRailway = !!process.env.RAILWAY_ENVIRONMENT_NAME || !!process.env.RAILWAY_PUBLIC_DOMAIN;
+const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH || '';
+const persistent = !onRailway || (volume && DB_PATH.startsWith(volume));
+app.get('/healthz', (_req, res) => res.json({ ok: true, persistentDisk: persistent, dbPath: DB_PATH }));
 
 // ---------- pages ----------
 // No long caching: after a deploy, browsers must pick up new HTML/JS/CSS together (ETag revalidation keeps it cheap).
@@ -208,6 +213,7 @@ if (process.env.NODE_ENV !== 'test') {
   cleanupExpired();
   setInterval(cleanupExpired, 15 * 60 * 1000).unref();
   server.listen(PORT, () => console.log(`${BRAND} running on port ${PORT}${BASE_URL ? ` (${BASE_URL})` : ''}`));
+  if (!persistent) console.warn(`WARNING: database ${DB_PATH} is not on a Railway volume. Every deploy will erase users, sign-ins and games. Attach a volume at /data.`);
   const stop = () => { io.close(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref(); };
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
