@@ -1,0 +1,104 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#14161f"><title>Play</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#14161f;color:#fff;-webkit-tap-highlight-color:transparent}
+#app{min-height:100%;display:flex;flex-direction:column;padding:1rem;gap:1rem}
+.top{display:flex;justify-content:space-between;font-weight:700;opacity:.85;font-size:.95rem}
+.c{margin:auto 0;text-align:center}.big{font-size:2rem;font-weight:800;margin:.2em 0}
+input{width:100%;font:inherit;font-size:1.3rem;padding:.75em;border-radius:12px;border:0;text-align:center;margin:.35rem 0}
+#code{text-transform:uppercase;letter-spacing:.2em;font-weight:800}
+button{font:inherit;border:0;border-radius:14px;color:#fff;cursor:pointer;touch-action:manipulation}
+.go{width:100%;padding:.9em;font-size:1.2rem;font-weight:800;background:#5b3df5;margin-top:.4rem}
+.go:disabled{opacity:.5}
+.opts{display:grid;gap:.7rem;flex:1}.opts.two{grid-template-columns:1fr 1fr}
+.opt{font-size:1.25rem;font-weight:700;padding:1rem;min-height:4.5rem;display:flex;gap:.6rem;align-items:center;text-align:left;transition:transform .06s,opacity .1s}
+.opt:active{transform:scale(.97)}.opt.dim{opacity:.25}.opt.pick{outline:4px solid #fff}
+.err{color:#ff8a8a;min-height:1.4em}.muted{opacity:.7}
+.res{font-size:2.4rem;font-weight:900}.ok{color:#5ee39a}.bad{color:#ff8a8a}
+.team{padding:.8em;font-weight:800;font-size:1.1rem;margin:.3rem 0;width:100%}.team.on{outline:4px solid #fff}
+.net{position:fixed;top:0;left:0;right:0;background:#d64545;text-align:center;font-weight:700;padding:.3em;display:none}
+a{color:#b9a9ff}
+</style></head>
+<body><div class="net" id="net">Reconnecting…</div><div id="app"></div>
+<script src="/socket.io/socket.io.min.js"></script>
+<script>
+(function(){
+var COLORS=['#e5484d','#3e63dd','#f5a524','#30a46c','#8e4ec6','#12a594'],SHAPES=['▲','◆','●','■','★','⬟'];
+var app=document.getElementById('app'),net=document.getElementById('net');
+var params=new URLSearchParams(location.search),code=(params.get('c')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+var S=null,joined=false,pending=null,tick=null,brand='Zuppi';
+var key=function(c){return 'zp:'+c};
+function el(t,a,k){var e=document.createElement(t);if(a)for(var n in a){if(n.slice(0,2)=='on')e.addEventListener(n.slice(2),a[n]);else if(n=='style')e.style.cssText=a[n];else if(n=='class')e.className=a[n];else e[n]=a[n];}
+  (k||[]).forEach(function(x){if(x!=null&&x!==false)e.append(x.nodeType?x:String(x))});return e}
+function show(){app.replaceChildren.apply(app,arguments)}
+var socket=io({transports:['websocket','polling'],reconnectionDelay:500,reconnectionDelayMax:3000});
+socket.on('connect',function(){net.style.display='none';var t=code&&localStorage.getItem(key(code));if(t)join(null,t)});
+socket.on('disconnect',function(){if(joined)net.style.display='block'});
+socket.on('state',function(s){S=s;pending=null;render()});
+socket.on('kicked',function(){localStorage.removeItem(key(code));joined=false;show(el('div',{class:'c'},[el('div',{class:'big'},['You were removed from this game.'])]))});
+
+function joinForm(err){
+  var codeIn=el('input',{id:'code',value:code,maxLength:6,placeholder:'CODE',autocomplete:'off',autocapitalize:'characters'});
+  var nameIn=el('input',{maxLength:20,placeholder:'Nickname',autocomplete:'nickname',value:localStorage.getItem('zp:name')||''});
+  var e=el('div',{class:'err'},[err||'']);
+  var b=el('button',{class:'go',type:'submit'},['Join']);
+  var f=el('form',{class:'c',onsubmit:function(ev){ev.preventDefault();code=codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!code||!nameIn.value.trim()){e.textContent='Enter the code and a nickname.';return}
+    b.disabled=true;localStorage.setItem('zp:name',nameIn.value.trim());join(nameIn.value,null,function(msg){b.disabled=false;e.textContent=msg})}},
+    [el('div',{class:'big'},[brand]),codeIn,nameIn,b,e]);
+  show(f);(code?nameIn:codeIn).focus();
+}
+function join(name,token,onErr){
+  socket.emit('player:join',{code:code,name:name,token:token},function(r){
+    if(!r.ok){if(token)localStorage.removeItem(key(code));joined=false;if(onErr)onErr(r.error);else joinForm(r.error);return}
+    joined=true;localStorage.setItem(key(code),r.token);history.replaceState(null,'','/play?c='+code);
+  });
+}
+function answer(v,btn){
+  if(!S||S.answered||pending!=null)return;
+  pending=v;S.answered=true;S.myAnswer=v; // instant feedback, before the server replies
+  if(btn){btn.classList.add('pick');Array.prototype.forEach.call(btn.parentNode.children,function(x){if(x!==btn)x.classList.add('dim')})}
+  setTimeout(render,120);
+  socket.emit('player:answer',{qi:S.question.qi,answer:v},function(r){if(!r.ok&&S&&S.phase=='question'){S.answered=false;pending=null;render()}});
+}
+function top(){return el('div',{class:'top'},[el('span',{},[S.name]),el('span',{},[S.team>=0&&S.teams[S.team]?S.teams[S.team].name+' · ':'',S.score+' pts'])])}
+function countdown(node){clearInterval(tick);if(S.endsIn==null){node.textContent='';return}var end=Date.now()+S.endsIn;
+  var u=function(){node.textContent=Math.max(0,Math.ceil((end-Date.now())/1000))+'s'};u();tick=setInterval(u,500)}
+
+function render(){
+  clearInterval(tick);var s=S,q=s.question;
+  if(s.team>=0&&s.teams[s.team])document.body.style.boxShadow='inset 0 6px 0 '+s.teams[s.team].color;
+  if(s.phase=='lobby'){
+    var kids=[el('div',{class:'big'},["You're in!"]),el('p',{class:'muted'},['See your name on the big screen. The game starts soon.'])];
+    if(s.teams.length){
+      if(s.teamPick=='choose'){kids.push(el('p',{},['Pick your team']));s.teams.forEach(function(t,i){kids.push(el('button',{class:'team'+(s.team==i?' on':''),style:'background:'+t.color,onclick:function(){socket.emit('player:team',{team:i})}},[t.name]))})}
+      else if(s.team>=0)kids.push(el('p',{class:'big',style:'color:'+s.teams[s.team].color},['Team '+s.teams[s.team].name]));
+    }
+    return show(top(),el('div',{class:'c'},kids));
+  }
+  if(s.phase=='question'){
+    var t=el('span');var head=el('div',{class:'top'},[el('span',{},['Q'+(q.qi+1)+' / '+q.total]),t]);
+    if(s.answered){show(head,el('div',{class:'c'},[el('div',{class:'big'},['Locked in']),el('p',{class:'muted'},['Waiting for everyone…'])]));countdown(t);return}
+    var body;
+    if(q.type=='type'){var inp=el('input',{maxLength:80,placeholder:'Your answer',autocomplete:'off'});
+      body=el('form',{onsubmit:function(e){e.preventDefault();if(inp.value.trim())answer(inp.value.trim())}},[inp,el('button',{class:'go'},['Send'])]);setTimeout(function(){inp.focus()},50)}
+    else body=el('div',{class:'opts'+(q.options.length==2?'':' ')},q.options.map(function(o,i){return el('button',{class:'opt',style:'background:'+COLORS[i],onclick:function(){answer(i,this)}},[el('span',{},[SHAPES[i]]),el('span',{},[o])])}));
+    show(head,el('div',{style:'font-weight:700;font-size:1.15rem'},[q.text]),body);countdown(t);return;
+  }
+  if(s.phase=='reveal'){var r=s.result,k=[];
+    if(r.correct===null)k.push(el('div',{class:'res'},[r.missed?'No vote':'Thanks for voting']));
+    else if(r.missed)k.push(el('div',{class:'res bad'},["Time's up"]));
+    else k.push(el('div',{class:'res '+(r.correct?'ok':'bad')},[r.correct?'Correct!':'Not this time']));
+    if(r.points)k.push(el('div',{class:'big'},['+'+r.points]));
+    if(!r.correct&&q.type!='poll')k.push(el('p',{},['Answer: '+(s.answers?s.answers.join(' / '):s.correct.map(function(c){return q.options[c]}).join(' / '))]));
+    return show(top(),el('div',{class:'c'},k));
+  }
+  if(s.phase=='leaderboard'||s.phase=='end'){var k2=[el('div',{class:'muted'},[s.phase=='end'?'Final rank':'Your rank']),el('div',{class:'res'},['#'+s.rank]),el('p',{},['of '+s.of+' · '+s.score+' pts'])];
+    if(s.teamRank)k2.push(el('p',{},['Team '+s.teams[s.team].name+' is #'+s.teamRank]));
+    if(s.phase=='end'){localStorage.removeItem(key(code));k2.push(el('p',{style:'margin-top:2rem'},['Want to run your own? ',el('a',{href:'/'},['Host a game on '+brand])]))}
+    return show(top(),el('div',{class:'c'},k2));
+  }
+}
+fetch('/api/me').then(function(r){return r.json()}).then(function(m){brand=m.brand;document.title='Play '+brand;if(!joined&&!(code&&localStorage.getItem(key(code))))joinForm()}).catch(function(){if(!joined)joinForm()});
+if(!(code&&localStorage.getItem(key(code))))joinForm();
+})();
+</script></body></html>

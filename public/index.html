@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zuppi: live quizzes and polls</title><link rel="stylesheet" href="/css/app.css">
+<style>.hero{max-width:880px;margin:0 auto;padding:3rem 1.25rem;display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+h1{font-size:2.4rem;line-height:1.1;letter-spacing:-.03em;margin:.2em 0 .4em;grid-column:1/-1}
+.code{font-size:1.6rem;letter-spacing:.2em;text-transform:uppercase;text-align:center;font-weight:800}
+@media(max-width:700px){.hero{grid-template-columns:1fr}h1{font-size:1.9rem}}</style></head>
+<body><div class="topbar"><a class="logo" href="/" data-brand>Zuppi</a></div>
+<main class="hero">
+  <h1>Run a live quiz or poll on the big screen. Everyone plays on their phone.</h1>
+  <form class="card stack" id="join" action="/play">
+    <h2 style="margin:0">Join a game</h2>
+    <p class="muted small" style="margin:0">Enter the code on the big screen.</p>
+    <input class="code" name="c" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="CODE" required>
+    <button class="btn primary lg">Join</button>
+  </form>
+  <form class="card stack" id="host">
+    <h2 style="margin:0">Host a game</h2>
+    <p class="muted small" style="margin:0">No sign-up. Pick a nickname and start building. You can save your games to an account later.</p>
+    <div><label for="nick">Your nickname</label><input id="nick" type="text" maxlength="20" required></div>
+    <button class="btn primary lg">Create a game</button>
+    <div class="err" id="hostErr"></div>
+  </form>
+</main>
+<script>
+fetch('/api/me').then(r=>r.json()).then(m=>{
+  document.title=m.brand+': live quizzes and polls';document.querySelectorAll('[data-brand]').forEach(e=>e.textContent=m.brand);
+  if(m.user){const f=document.getElementById('host');f.querySelector('p').textContent='Welcome back, '+m.user.nickname+'.';f.querySelector('div').remove();}
+});
+document.getElementById('host').onsubmit=async e=>{e.preventDefault();
+  const nick=document.getElementById('nick');const r=await fetch('/api/guest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:nick?nick.value:''})});
+  const j=await r.json();if(!r.ok)return document.getElementById('hostErr').textContent=j.error;location.href='/host';};
+</script></body></html>
