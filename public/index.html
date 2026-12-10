@@ -13,20 +13,47 @@ h1{font-size:2.4rem;line-height:1.1;letter-spacing:-.03em;margin:.2em 0 .4em;gri
     <input class="code" name="c" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="CODE" required>
     <button class="btn primary lg">Join</button>
   </form>
-  <form class="card stack" id="host">
+  <div class="card stack" id="hostCard">
     <h2 style="margin:0">Host a game</h2>
-    <p class="muted small" style="margin:0">No sign-up. Pick a nickname and start building. You can save your games to an account later.</p>
-    <div><label for="nick">Your nickname</label><input id="nick" type="text" maxlength="20" required></div>
-    <button class="btn primary lg">Create a game</button>
+    <div class="seg" id="hostSeg" style="align-self:flex-start"><button type="button" data-v="nick" class="on">Use a nickname</button><button type="button" data-v="signin">Sign in</button></div>
+    <form class="stack" id="host">
+      <p class="muted small" style="margin:0">No sign-up. Pick a nickname and start building. You can save your games to an account later.</p>
+      <div><label for="nick">Your nickname</label><input id="nick" type="text" maxlength="20" required></div>
+      <button class="btn primary lg">Create a game</button>
+    </form>
+    <div class="stack hidden" id="signin">
+      <p class="muted small" style="margin:0">Sign in to keep your games, get more AI drafts and host bigger rooms.</p>
+      <div id="gsi"></div>
+      <form class="stack" id="emailForm">
+        <div><label for="email">Or get a sign-in link by email</label><input id="email" type="email" maxlength="200" required placeholder="you@example.com"></div>
+        <button class="btn lg">Email me a link</button>
+      </form>
+    </div>
     <div class="err" id="hostErr"></div>
-  </form>
+  </div>
 </main>
 <script>
-fetch('/api/me').then(r=>r.json()).then(m=>{
+const $=(q)=>document.querySelector(q),err=(m)=>{$('#hostErr').textContent=m||''};
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong.');return j}
+let me={};
+function mode(v){$('#hostSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v==v));$('#host').classList.toggle('hidden',v!='nick');$('#signin').classList.toggle('hidden',v!='signin');err();if(v=='signin')loadGoogle()}
+$('#hostSeg').onclick=e=>{if(e.target.dataset.v)mode(e.target.dataset.v)};
+function loadGoogle(){
+  if(!me.googleClientId){$('label[for=email]').textContent='Get a sign-in link by email';return}if($('#gsi').dataset.ready)return;$('#gsi').dataset.ready='1';
+  const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;
+  s.onload=()=>{google.accounts.id.initialize({client_id:me.googleClientId,callback:async({credential})=>{try{await post('/api/auth/google',{credential});location.href='/host'}catch(e){err(e.message)}}});
+    google.accounts.id.renderButton($('#gsi'),{theme:'outline',size:'large',text:'continue_with'})};
+  document.head.append(s);
+}
+fetch('/api/me').then(r=>r.json()).then(m=>{me=m;
   document.title=m.brand+': live quizzes and polls';document.querySelectorAll('[data-brand]').forEach(e=>e.textContent=m.brand);
-  if(m.user){const f=document.getElementById('host');f.querySelector('p').textContent='Welcome back, '+m.user.nickname+'.';f.querySelector('div').remove();f.querySelector('button').textContent='Go to my games';}
+  if(m.user){$('#hostSeg').remove();$('#signin').remove();const f=$('#host');f.querySelector('p').textContent='Welcome back, '+m.user.nickname+'.';f.querySelector('div').remove();f.querySelector('button').textContent='Go to my games';return}
+  if(location.hash=='#signin')mode('signin');
 });
-document.getElementById('host').onsubmit=async e=>{e.preventDefault();
-  const nick=document.getElementById('nick');const r=await fetch('/api/guest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:nick?nick.value:''})});
-  const j=await r.json();if(!r.ok)return document.getElementById('hostErr').textContent=j.error;location.href='/host';};
+$('#host').onsubmit=async e=>{e.preventDefault();if(me.user)return location.href='/host';
+  try{await post('/api/guest',{nickname:$('#nick').value});location.href='/host'}catch(e){err(e.message)}};
+$('#emailForm').onsubmit=async e=>{e.preventDefault();
+  try{const r=await post('/api/auth/email',{email:$('#email').value});
+    if(r.devLink){$('#hostErr').replaceChildren('Email is not set up on this server. ',Object.assign(document.createElement('a'),{href:r.devLink,textContent:'Sign in'}))}
+    else{$('#hostErr').className='ok';$('#hostErr').textContent='Check your inbox for a sign-in link.'}}catch(e){$('#hostErr').className='err';err(e.message)}};
 </script></body></html>
