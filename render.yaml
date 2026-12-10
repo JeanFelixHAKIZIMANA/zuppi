@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: zuppi
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+    disk:
+      name: zuppi-data
+      mountPath: /data
+      sizeGB: 1

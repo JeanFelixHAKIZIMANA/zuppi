@@ -2,8 +2,14 @@
 export const BRAND = process.env.BRAND_NAME || 'Zuppi';
 
 export const PORT = Number(process.env.PORT || 3000);
-export const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
-export const DB_PATH = process.env.DB_PATH || './zuppi.db';
+// Public URL used in QR codes and sign-in emails. If unset, it is taken from each request's host,
+// which is right behind most hosts (Railway, Render, Fly). Railway also exposes RAILWAY_PUBLIC_DOMAIN.
+export const BASE_URL = (process.env.BASE_URL
+  || (process.env.RAILWAY_PUBLIC_DOMAIN && `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`)
+  || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
+// Put the database on a persistent disk in production (e.g. DATA_DIR=/data).
+export const DATA_DIR = process.env.DATA_DIR || '.';
+export const DB_PATH = process.env.DB_PATH || `${DATA_DIR}/zuppi.db`;
 export const COOKIE_SECURE = process.env.NODE_ENV === 'production';
 
 export const LIMITS = {

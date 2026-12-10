@@ -28,6 +28,7 @@ app.use(cookieParser());
 app.use(auth.attachUser);
 
 const ip = (req) => req.ip || 'unknown';
+const baseUrl = (req) => BASE_URL || `${req.protocol}://${req.get('host')}`;
 const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((e) => {
   if (!e.expose) console.error(e);
   res.status(e.status || 500).json({ error: e.expose ? e.message : 'Something went wrong. Please try again.' });
@@ -58,7 +59,7 @@ app.post('/api/auth/email', wrap(async (req, res) => {
   const email = String(req.body?.email || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw fail(400, 'Enter a valid email address.');
   if (!auth.rateLimit(`mail:${ip(req)}`, 5, 3600000) || !auth.rateLimit(`mail:${email.toLowerCase()}`, 3, 3600000)) throw fail(429, 'Too many sign-in emails. Try again later.');
-  const r = await auth.sendMagicLink(email, req.user?.id);
+  const r = await auth.sendMagicLink(email, req.user?.id, baseUrl(req));
   res.json({ ok: true, ...r });
 }));
 
@@ -158,7 +159,7 @@ app.post('/api/rooms', auth.requireUser, wrap((req, res) => {
 }));
 app.get('/qr/:code.svg', wrap(async (req, res) => {
   const code = String(req.params.code).toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const svg = await QRCode.toString(`${BASE_URL}/j/${code}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+  const svg = await QRCode.toString(`${baseUrl(req)}/j/${code}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
   res.type('image/svg+xml').set('Cache-Control', 'public, max-age=3600').send(svg);
 }));
 app.get('/j/:code', (req, res) => res.redirect(`/play?c=${encodeURIComponent(String(req.params.code).toUpperCase())}`));
@@ -179,6 +180,8 @@ app.get('/api/runs/:id/csv', auth.requireUser, wrap((req, res) => {
   const name = `${r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'results'}-${new Date(r.created_at).toISOString().slice(0, 10)}.csv`;
   res.type('text/csv').attachment(name).send(resultsCsv(JSON.parse(r.results)));
 }));
+
+app.get('/healthz', (_req, res) => res.json({ ok: true }));
 
 // ---------- pages ----------
 app.use(express.static(PUB, { extensions: ['html'], maxAge: '1h' }));
@@ -203,6 +206,9 @@ attachLive(io, (socket) => {
 if (process.env.NODE_ENV !== 'test') {
   cleanupExpired();
   setInterval(cleanupExpired, 15 * 60 * 1000).unref();
-  server.listen(PORT, () => console.log(`${BRAND} running on ${BASE_URL}`));
+  server.listen(PORT, () => console.log(`${BRAND} running on port ${PORT}${BASE_URL ? ` (${BASE_URL})` : ''}`));
+  const stop = () => { io.close(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref(); };
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
 }
 export { app, server, getRoom };

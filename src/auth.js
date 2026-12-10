@@ -1,6 +1,6 @@
 import { q, db } from './db.js';
 import { id } from './util.js';
-import { LIMITS, COOKIE_SECURE, BASE_URL, RESEND_API_KEY, MAIL_FROM, BRAND, GOOGLE_CLIENT_ID } from './config.js';
+import { LIMITS, COOKIE_SECURE, RESEND_API_KEY, MAIL_FROM, BRAND, GOOGLE_CLIENT_ID } from './config.js';
 
 export const COOKIE = 'zsid';
 const cookieOpts = { httpOnly: true, sameSite: 'lax', secure: COOKIE_SECURE, maxAge: 400 * 24 * 3600 * 1000, path: '/' };
@@ -81,10 +81,10 @@ export function signInWithEmail(current, email, extra = {}) {
   }
 }
 
-export async function sendMagicLink(email, currentUserId) {
+export async function sendMagicLink(email, currentUserId, baseUrl) {
   const token = id(32);
   q('INSERT INTO magic_links (token, email, user_id, expires_at) VALUES (?, ?, ?, ?)').run(token, email.toLowerCase().trim(), currentUserId || null, Date.now() + 30 * 60 * 1000);
-  const link = `${BASE_URL}/auth/verify?token=${token}`;
+  const link = `${baseUrl}/auth/verify?token=${token}`;
   if (!RESEND_API_KEY) {
     console.log(`[auth] Magic link for ${email}: ${link}`);
     return { sent: false, devLink: process.env.NODE_ENV === 'production' ? undefined : link };
