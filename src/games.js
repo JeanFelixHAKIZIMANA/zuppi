@@ -32,7 +32,8 @@ export function cleanQuestion(raw) {
 
 export function cleanGame(raw) {
   const questions = (Array.isArray(raw?.questions) ? raw.questions : []).slice(0, LIMITS.questionsPerGame).map(cleanQuestion);
-  return { title: str(raw?.title, 100) || 'Untitled game', questions };
+  // style: 'calm' (default, corporate/classroom) or 'fun' (colourful, emoji-heavy party look).
+  return { title: str(raw?.title, 100) || 'Untitled game', style: raw?.style === 'fun' ? 'fun' : 'calm', questions };
 }
 
 // Problems that stop a game from being run live (editor can still save drafts).
@@ -61,7 +62,7 @@ export const TEMPLATES = [
     tf('Honey never spoils if stored properly.', true),
     typed('Which planet is known as the Red Planet?', ['Mars']),
   ] },
-  { id: 'wedding', title: 'Wedding: how well do you know the couple?', questions: [
+  { id: 'wedding', style: 'fun', title: 'Wedding: how well do you know the couple?', questions: [
     poll('Who said "I love you" first?', ['Partner A', 'Partner B', 'Both at once', 'Still waiting']),
     poll('Who is the better cook?', ['Partner A', 'Partner B', 'Takeaway wins']),
     poll('Where should the honeymoon be?', ['Beach', 'Mountains', 'A big city', 'Stay home']),
@@ -74,10 +75,10 @@ export const TEMPLATES = [
     typed('What force keeps us on the ground?', ['Gravity']),
     mc('Which organ pumps blood around the body?', ['Lungs', 'Brain', 'Heart', 'Liver'], 2),
   ] },
-  { id: 'youth', title: 'Youth night: fun facts', questions: [
+  { id: 'youth', style: 'fun', title: 'Youth night: fun facts', questions: [
     mc('Which animal is the largest on Earth?', ['Elephant', 'Blue whale', 'Giraffe', 'Great white shark'], 1),
     tf('Octopuses have three hearts.', true),
     poll('Pick the snack for next week', ['Pizza', 'Popcorn', 'Fruit', 'Chips']),
     mc('How many continents are there?', ['5', '6', '7', '8'], 2),
   ] },
-].map((t) => ({ ...t, questions: t.questions.map(cleanQuestion) }));
+].map((t) => ({ style: 'calm', ...t, questions: t.questions.map(cleanQuestion) }));

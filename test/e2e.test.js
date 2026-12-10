@@ -137,12 +137,17 @@ test('full live game', async () => {
 
 test('room cap, kick', async () => {
   const host = client(); await host.call('/api/guest', { nickname: 'Cap' });
-  const game = (await host.call('/api/games', { title: 'Cap', questions: [{ type: 'tf', text: 'x', correct: [0] }] })).body;
+  const game = (await host.call('/api/games', { title: 'Cap', style: 'fun', questions: [{ type: 'tf', text: 'x', correct: [0] }] })).body;
+  assert.equal(game.style, 'fun');
+  assert.equal((await host.call(`/api/games/${game.id}`, { title: 'Cap', style: 'nonsense', questions: game.questions }, 'PUT')).body.style, 'calm');
+  await host.call(`/api/games/${game.id}`, { title: 'Cap', style: 'fun', questions: game.questions }, 'PUT');
   const code = (await host.call('/api/rooms', { gameId: game.id })).body.code;
   const { getRoom } = await import('../src/live.js');
   getRoom(code).cap = 1;
   const screen = await connect({ extraHeaders: { cookie: host.cookie } }); const sv = latest(screen);
   await emit(screen, 'host:open', { code });
+  await wait(50);
+  assert.equal(sv.v.style, 'fun');
   const a = await connect(); const b = await connect();
   const ja = await emit(a, 'player:join', { code, name: 'A' });
   assert.match((await emit(b, 'player:join', { code, name: 'B' })).error, /full/);

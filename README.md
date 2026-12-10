@@ -35,6 +35,7 @@ npm test   # end-to-end tests: guest host, live game with phones, reconnect, kic
 | Animated leaderboard: points gained this round, totals counting up, rows sliding to new ranks with ▲/▼, players who leave the top 5 fall off with their emoji; countdown ring | `renderBoard` in `public/js/screen.js` |
 | Results screen + CSV export (per player score and answers, per question accuracy, teams) | `src/export.js` |
 | 4 starter templates (meeting, wedding, classroom, youth) | `TEMPLATES` in `src/games.js` |
+| Game style: **Calm** (default, for meetings and classes) or **Fun** (colourful theme, fruit-emoji answers, floating emoji, emoji showers on correct answers and the podium), chosen per game in the editor | `public/css/fun.css` |
 | Light phone page: one HTML file with inline CSS/JS plus the Socket.IO client (WebSocket with long-polling fallback); taps show feedback before the server answers | `public/play.html` |
 
 Games and rooms carry `visibility` (private by default) and `licence` fields so a public library can be added later without a rebuild.

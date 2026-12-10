@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><link rel="icon" href="/favicon.svg"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#14161f"><title>Play</title>
+<meta name="theme-color" content="#14161f"><title>Play</title><link rel="stylesheet" href="/css/fun.css">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%}body{font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#14161f;color:#fff;-webkit-tap-highlight-color:transparent}
 #app{min-height:100%;display:flex;flex-direction:column;padding:1rem;gap:1rem}
@@ -25,6 +25,10 @@ a{color:#b9a9ff}
 <script>
 (function(){
 var COLORS=['#e5484d','#3e63dd','#f5a524','#30a46c','#8e4ec6','#12a594'],SHAPES=['▲','◆','●','■','★','⬟'];
+var FCOLORS=['#ff4d6d','#3a86ff','#ffbe0b','#06d6a0','#9b5de5','#ff8500'],FSHAPES=['🍓','🫐','🍋','🥝','🍇','🍊'],PARTY=['🎉','🎊','✨','🥳','🌟','🎈'];
+var isFun=function(){return S&&S.style=='fun'};
+function burst(set,n){if(!isFun())return;var b=document.createElement('div');b.className='rain';for(var i=0;i<n;i++){var s=document.createElement('span');s.textContent=set[i%set.length];s.style.left=Math.random()*100+'%';s.style.animationDelay=Math.random()*.6+'s';b.append(s)}document.body.append(b);setTimeout(function(){b.remove()},3500)}
+var lastKey=null;
 var app=document.getElementById('app'),net=document.getElementById('net');
 var params=new URLSearchParams(location.search),code=(params.get('c')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 var S=null,joined=false,pending=null,tick=null,brand='Zuppi';
@@ -67,9 +71,11 @@ function countdown(node){clearInterval(tick);if(S.endsIn==null){node.textContent
 
 function render(){
   clearInterval(tick);var s=S,q=s.question;
+  document.body.classList.toggle('fun',isFun());
+  var rk=s.phase+(q?q.qi:''),fresh=rk!==lastKey;lastKey=rk;
   if(s.team>=0&&s.teams[s.team])document.body.style.boxShadow='inset 0 6px 0 '+s.teams[s.team].color;
   if(s.phase=='lobby'){
-    var kids=[el('div',{class:'big'},["You're in!"]),el('p',{class:'muted'},['See your name on the big screen. The game starts soon.'])];
+    var kids=[isFun()?el('div',{class:'avatar'},[s.emoji||'🙂']):null,el('div',{class:'big'},[isFun()?"You're in! 🎉":"You're in!"]),el('p',{class:'muted'},['See your name on the big screen. The game starts soon.'])];
     if(s.teams.length){
       if(s.teamPick=='choose'){kids.push(el('p',{},['Pick your team']));s.teams.forEach(function(t,i){kids.push(el('button',{class:'team'+(s.team==i?' on':''),style:'background:'+t.color,onclick:function(){socket.emit('player:team',{team:i})}},[t.name]))})}
       else if(s.team>=0)kids.push(el('p',{class:'big',style:'color:'+s.teams[s.team].color},['Team '+s.teams[s.team].name]));
@@ -78,17 +84,18 @@ function render(){
   }
   if(s.phase=='question'){
     var t=el('span');var head=el('div',{class:'top'},[el('span',{},['Q'+(q.qi+1)+' / '+q.total]),t]);
-    if(s.answered){show(head,el('div',{class:'c'},[el('div',{class:'big'},['Locked in']),el('p',{class:'muted'},['Waiting for everyone…'])]));countdown(t);return}
+    if(s.answered){show(head,el('div',{class:'c'},[el('div',{class:'big'},[isFun()?'Locked in 🔒':'Locked in']),el('p',{class:'muted'},['Waiting for everyone…'])]));countdown(t);return}
     var body;
     if(q.type=='type'){var inp=el('input',{maxLength:80,placeholder:'Your answer',autocomplete:'off'});
       body=el('form',{onsubmit:function(e){e.preventDefault();if(inp.value.trim())answer(inp.value.trim())}},[inp,el('button',{class:'go'},['Send'])]);setTimeout(function(){inp.focus()},50)}
-    else body=el('div',{class:'opts'+(q.options.length==2?'':' ')},q.options.map(function(o,i){return el('button',{class:'opt',style:'background:'+COLORS[i],onclick:function(){answer(i,this)}},[el('span',{},[SHAPES[i]]),el('span',{},[o])])}));
+    else body=el('div',{class:'opts'+(q.options.length==2?'':' ')},q.options.map(function(o,i){return el('button',{class:'opt',style:'background:'+(isFun()?FCOLORS:COLORS)[i]+';animation-delay:'+(i*.06)+'s',onclick:function(){answer(i,this)}},[el('span',{},[(isFun()?FSHAPES:SHAPES)[i]]),el('span',{},[o])])}));
     show(head,el('div',{style:'font-weight:700;font-size:1.15rem'},[q.text]),body);countdown(t);return;
   }
   if(s.phase=='reveal'||s.phase=='leaderboard'){var r=s.result,k=[];
     if(r.correct===null)k.push(el('div',{class:'res'},[r.missed?'No vote':'Thanks for voting']));
     else if(r.missed)k.push(el('div',{class:'res bad'},["Time's up"]));
-    else k.push(el('div',{class:'res '+(r.correct?'ok':'bad')},[r.correct?'Correct!':'Not this time']));
+    else k.push(el('div',{class:'res '+(r.correct?'ok':'bad')},[r.correct?(isFun()?'Correct! 🥳':'Correct!'):(isFun()?'Oops 😅':'Not this time')]));
+    if(fresh&&r.correct)burst(PARTY,26);
     if(r.points)k.push(el('div',{class:'big'},['+'+r.points]));
     if(!r.correct&&q.type!='poll')k.push(el('p',{},['Answer: '+(s.answers?s.answers.join(' / '):s.correct.map(function(c){return q.options[c]}).join(' / '))]));
     if(s.phase=='leaderboard'){var mv=s.prevRank?s.prevRank-s.rank:0;
@@ -101,7 +108,7 @@ function render(){
     if(s.endsIn!=null){var end=Date.now()+s.endsIn;var u=function(){nx.textContent=lbl+Math.max(0,Math.ceil((end-Date.now())/1000))+'s'};u();tick=setInterval(u,500)}
     return;
   }
-  if(s.phase=='end'){var k2=[el('div',{class:'muted'},['Final rank']),el('div',{class:'res'},['#'+s.rank]),el('p',{},['of '+s.of+' · '+s.score+' pts'])];
+  if(s.phase=='end'){if(fresh&&s.rank<=3)burst(['🏆','🥇','🎉','✨'],40);var k2=[el('div',{class:'muted'},['Final rank']),el('div',{class:'res'},['#'+s.rank]),el('p',{},['of '+s.of+' · '+s.score+' pts'])];
     if(s.teamRank)k2.push(el('p',{},['Team '+s.teams[s.team].name+' is #'+s.teamRank]));
     localStorage.removeItem(key(code));k2.push(el('p',{style:'margin-top:2rem'},['Want to run your own? ',el('a',{href:'/'},['Host a game on '+brand])]));
     return show(top(),el('div',{class:'c'},k2));
